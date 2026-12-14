@@ -111,7 +111,7 @@ val l = lm.getProviders(true).mapNotNull { lm.getLastKnownLocation(it) }.minByOr
 if (l != null) applyLoc(l) else lm.requestSingleUpdate(LocationManager.NETWORK_PROVIDER, object : LocationListener { override fun onLocationChanged(loc: Location) = applyLoc(loc); override fun onProviderEnabled(p: String) {}; override fun onProviderDisabled(p: String) {}; override fun onStatusChanged(p: String?, s: Int, e: Bundle?) {} }, Looper.getMainLooper())
 } catch (e: Exception) { say("เปิด GPS ก่อน") }
 }
-override fun onRequestPermissionsResult(c: Int, 1. p: Array<out String>, r: IntArray) { if (c == 7 && r.any { it == PackageManager.PERMISSION_GRANTED }) useGps() }
+override fun onRequestPermissionsResult(c: Int,  p: Array<out String>, r: IntArray) { if (c == 7 && r.any { it == PackageManager.PERMISSION_GRANTED }) useGps() }
 override fun onActivityResult(req: Int, res: Int, d: Intent?) {
 if (req == 1 && res == RESULT_OK && d?.data != null) try {
 val u = d.data!!; val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
