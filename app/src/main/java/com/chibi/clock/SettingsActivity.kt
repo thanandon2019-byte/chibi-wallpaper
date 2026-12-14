@@ -1,23 +1,45 @@
 package com.chibi.clock
 import android.Manifest
-import android.app.*
-import android.content.*
+import android.app.Activity
+import android.app.WallpaperManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.*
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
-import android.location.*
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.media.ExifInterface
 import android.net.Uri
-import android.os.*
-import android.view.*
-import android.widget.*
-import java.io.*
+import android.os.Bundle
+import android.os.Looper
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
+import android.view.View
+import android.widget.Button
+import android.widget.EditText
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.Switch
+import android.widget.TextView
+import java.io.File
+import java.io.FileOutputStream
 class SettingsActivity : Activity() {
 private lateinit var cfg: Cfg
 private lateinit var editor: EditorView
 private lateinit var sizeBar: SeekBar
 private lateinit var status: TextView
-private val chips = ArrayList()
+private val chips = mutableListOf()
 private val names = arrayOf("เวลา", "วันที่", "แบตเตอรี่", "อุณหภูมิ")
 private val palette = intArrayOf(Color.WHITE, Color.BLACK, 0xFFFF8FB1.toInt(), 0xFFFFB6C8.toInt(), 0xFFC9A7FF.toInt(), 0xFF8FD3FF.toInt(), 0xFFA8E6CF.toInt(), 0xFFFFE08A.toInt())
 private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -38,7 +60,7 @@ val b = btn(names[i]) { editor.sel = i; ui(); editor.invalidate() }.apply { text
 chips.add(b); row.addView(b, LinearLayout.LayoutParams(0, -2, 1f))
 }
 p.addView(row)
-p.addView(Switch(this).apply { text = "ล็อกตำแหน่ง"; setOnCheckedChangeListener { _, on -> editor.locked = on } })
+p.addView(Switch(this).apply { text = "ล็อกตำแหน่ง"; setOnCheckedChangeListener { buttonView, on -> editor.locked = on } })
 p.addView(lbl("ขนาด"))
 sizeBar = SeekBar(this).apply {
 max = 270
@@ -69,7 +91,7 @@ p.addView(btn("เลือกรูปวอลเปเปอร์") { startA
 p.addView(btn("รีเซ็ตตำแหน่ง/ขนาด") { cfg.resetLayout(); ui(); editor.invalidate() })
 p.addView(btn("ตั้งเป็นวอลเปเปอร์หน้าจอหลัก") {
 try { startActivity(Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply { putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(this@SettingsActivity, ClockWallpaperService::class.java)) }) }
-catch (_: Exception) { startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)) }
+catch (e: Exception) { startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)) }
 })
 setContentView(root); editor.onSel = { ui() }; ui()
 Weather.refresh(this) { runOnUiThread { editor.invalidate() } }
@@ -87,7 +109,7 @@ try {
 val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
 val l = lm.getProviders(true).mapNotNull { lm.getLastKnownLocation(it) }.minByOrNull { it.accuracy }
 if (l != null) applyLoc(l) else lm.requestSingleUpdate(LocationManager.NETWORK_PROVIDER, object : LocationListener { override fun onLocationChanged(loc: Location) = applyLoc(loc); override fun onProviderEnabled(p: String) {}; override fun onProviderDisabled(p: String) {}; override fun onStatusChanged(p: String?, s: Int, e: Bundle?) {} }, Looper.getMainLooper())
-} catch (: Exception) { say("เปิด GPS ก่อน") }
+} catch (e: Exception) { say("เปิด GPS ก่อน") }
 }
 override fun onRequestPermissionsResult(c: Int, p: Array, r: IntArray) { if (c == 7 && r.any { it == PackageManager.PERMISSION_GRANTED }) useGps() }
 override fun onActivityResult(req: Int, res: Int, d: Intent?) {
@@ -100,7 +122,7 @@ var deg = 0; contentResolver.openInputStream(u)?.use { deg = when (ExifInterface
 if (deg != 0) bmp = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, Matrix().apply { postRotate(deg.toFloat()) }, true)
 FileOutputStream(File(filesDir, "bg.jpg")).use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
 cfg.bgVer += 1; editor.invalidate(); say("ใส่รูปแล้ว")
-} catch (: Exception) { say("เปิดรูปไม่ได้") }
+} catch (e: Exception) { say("เปิดรูปไม่ได้") }
 }
 inner class EditorView(c: Context) : View(c) {
 var sel = 0; var locked = false; var onSel: (() -> Unit)? = null
