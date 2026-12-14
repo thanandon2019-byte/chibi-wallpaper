@@ -26,7 +26,8 @@ class ClockWallpaperService : WallpaperService() {
                 draw()
                 if (visible) {
                     hd.removeCallbacks(this)
-                    hd.postDelayed(this, 1000L)
+                    val delay = 1000L - (System.currentTimeMillis() % 1000L)
+                    hd.postDelayed(this, delay)
                 }
             }
         }
@@ -36,7 +37,7 @@ class ClockWallpaperService : WallpaperService() {
                 Weather.refresh(svc) { hd.post { draw() } }
                 if (visible) {
                     hd.removeCallbacks(this)
-                    hd.postDelayed(this, 60000L)
+                    hd.postDelayed(this, 300000L)
                 }
             }
         }
@@ -104,7 +105,7 @@ class ClockWallpaperService : WallpaperService() {
                     val w = cv.width.toFloat()
                     val h = cv.height.toFloat()
                     Renderer.background(cv, w, h, BgCache.get(svc, cfg))
-                    Renderer.draw(cv, w, h, cfg, Info.read(svc), Icons.get(svc), null, -1)
+                    Renderer.draw(cv, w, h, cfg, Info.read(svc), emptyArray(), null, -1)
                 }
             } catch (_: Exception) {
             } finally {
