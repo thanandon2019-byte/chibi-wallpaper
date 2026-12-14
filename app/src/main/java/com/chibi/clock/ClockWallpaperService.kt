@@ -18,15 +18,26 @@ class ClockWallpaperService : WallpaperService() {
     inner class ClockEngine : Engine() {
         private val hd = Handler(Looper.getMainLooper())
         private val svc = this@ClockWallpaperService
-        private val cfg = Cfg(svc)
         private var visible = false
         private var registered = false
 
         private val tick = object : Runnable {
             override fun run() {
                 draw()
+                if (visible) {
+                    hd.removeCallbacks(this)
+                    hd.postDelayed(this, 1000L)
+                }
+            }
+        }
+
+        private val weatherTick = object : Runnable {
+            override fun run() {
                 Weather.refresh(svc) { hd.post { draw() } }
-                if (visible) hd.postDelayed(this, 10000)
+                if (visible) {
+                    hd.removeCallbacks(this)
+                    hd.postDelayed(this, 60000L)
+                }
             }
         }
 
@@ -39,15 +50,23 @@ class ClockWallpaperService : WallpaperService() {
         override fun onVisibilityChanged(v: Boolean) {
             visible = v
             hd.removeCallbacks(tick)
+            hd.removeCallbacks(weatherTick)
             if (v) {
                 if (!registered) {
+                    val filter = IntentFilter().apply {
+                        addAction(Intent.ACTION_BATTERY_CHANGED)
+                        addAction(Intent.ACTION_TIME_TICK)
+                        addAction(Intent.ACTION_TIME_CHANGED)
+                        addAction(Intent.ACTION_DATE_CHANGED)
+                    }
                     ContextCompat.registerReceiver(
-                        svc, recv, IntentFilter(Intent.ACTION_BATTERY_CHANGED),
-                        ContextCompat.RECEIVER_NOT_EXPORTED
+                        svc, recv, filter,
+                        ContextCompat.RECEIVER_EXPORTED
                     )
                     registered = true
                 }
                 hd.post(tick)
+                hd.post(weatherTick)
             } else {
                 stopReceiver()
             }
@@ -60,6 +79,7 @@ class ClockWallpaperService : WallpaperService() {
 
         override fun onDestroy() {
             hd.removeCallbacks(tick)
+            hd.removeCallbacks(weatherTick)
             stopReceiver()
             super.onDestroy()
         }
@@ -68,29 +88,30 @@ class ClockWallpaperService : WallpaperService() {
             if (registered) {
                 try {
                     svc.unregisterReceiver(recv)
-                } catch (e: Exception) {
+                } catch (_: Exception) {
                 }
                 registered = false
             }
         }
 
         private fun draw() {
-            val sh = surfaceHolder
+            val sh = surfaceHolder ?: return
             var cv: Canvas? = null
             try {
                 cv = sh.lockCanvas()
                 if (cv != null) {
+                    val cfg = Cfg(svc)
                     val w = cv.width.toFloat()
                     val h = cv.height.toFloat()
                     Renderer.background(cv, w, h, BgCache.get(svc, cfg))
                     Renderer.draw(cv, w, h, cfg, Info.read(svc), Icons.get(svc), null, -1)
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
             } finally {
                 if (cv != null) {
                     try {
                         sh.unlockCanvasAndPost(cv)
-                    } catch (e: Exception) {
+                    } catch (_: Exception) {
                     }
                 }
             }
